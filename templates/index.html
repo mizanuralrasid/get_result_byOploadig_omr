@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Moon Star Super 20 | OMR System</title>
+    <style>
+        :root { --primary: #1a237e; --success: #27ae60; --error: #e74c3c; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; margin: 0; padding: 20px; }
+        .container { max-width: 1100px; margin: auto; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        .header { text-align: center; border-bottom: 3px solid var(--primary); margin-bottom: 25px; padding-bottom: 10px; }
+        
+        /* Admin Section */
+        #adminPanel { display: none; background: #f9f9f9; padding: 20px; border-radius: 10px; margin-bottom: 20px; border: 1px solid #ddd; }
+        .answer-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+        
+        /* Results Section */
+        .results-layout { display: grid; grid-template-columns: 1.2fr 1fr; gap: 30px; margin-top: 30px; display: none; }
+        .score-badge { font-size: 24px; font-weight: bold; color: var(--primary); margin-bottom: 15px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 10px; border: 1px solid #eee; text-align: center; }
+        th { background: var(--primary); color: white; }
+        .status-Correct { color: var(--success); font-weight: bold; }
+        .status-Wrong { color: var(--error); font-weight: bold; }
+        
+        button { padding: 10px 20px; cursor: pointer; border-radius: 5px; border: none; transition: 0.3s; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-admin { background: #555; color: white; float: right; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <button class="btn-admin" onclick="toggleAdmin()">⚙️ Set Answer Key</button>
+    <div class="header">
+        <h1>MOON STAR SUPER – 20</h1>
+        <p>Entrance Test 2026 | Total Marks: 25</p>
+    </div>
+
+    <div id="adminPanel">
+        <h3>Master Answer Key (Q1 - Q25)</h3>
+        <div class="answer-grid" id="adminGrid"></div>
+        <div style="margin-top:20px; text-align:center;">
+            <button class="btn-primary" style="background:var(--success)" onclick="saveKeys()">Save Changes</button>
+            <button onclick="toggleAdmin()">Cancel</button>
+        </div>
+    </div>
+
+    <div style="text-align:center; padding: 40px; border: 2px dashed var(--primary); border-radius: 10px;">
+        <input type="file" id="omrUpload" accept="image/*">
+        <button class="btn-primary" onclick="uploadAndProcess()">Process OMR Sheet</button>
+    </div>
+
+    <div id="resultsView" class="results-layout">
+        <div>
+            <h3>Visual Cross-Check</h3>
+            <img id="processedImg" style="width:100%; border: 1px solid #ccc;">
+        </div>
+        <div>
+            <div id="scoreText" class="score-badge"></div>
+            <div style="max-height: 500px; overflow-y: auto;">
+                <table>
+                    <thead><tr><th>Q#</th><th>Your</th><th>Correct</th><th>Result</th></tr></thead>
+                    <tbody id="resultBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function toggleAdmin() {
+        const panel = document.getElementById('adminPanel');
+        panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        if(panel.style.display === 'block') fetchKeys();
+    }
+
+    async function fetchKeys() {
+        const res = await fetch('/get_answers');
+        const data = await res.json();
+        const grid = document.getElementById('adminGrid');
+        grid.innerHTML = data.answers.map((ans, i) => `
+            <div>Q${i+1}: <select class="key-sel" data-idx="${i}">
+                <option value="0" ${ans==0?'selected':''}>A</option>
+                <option value="1" ${ans==1?'selected':''}>B</option>
+                <option value="2" ${ans==2?'selected':''}>C</option>
+                <option value="3" ${ans==3?'selected':''}>D</option>
+            </select></div>
+        `).join('');
+    }
+
+    async function saveKeys() {
+        const keys = Array.from(document.querySelectorAll('.key-sel')).map(s => parseInt(s.value));
+        await fetch('/save_answers', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({answers: keys})
+        });
+        alert("Answer Key Updated!");
+        toggleAdmin();
+    }
+
+    async function uploadAndProcess() {
+        const file = document.getElementById('omrUpload').files[0];
+        if(!file) return alert("Please select a file.");
+
+        const fd = new FormData();
+        fd.append('file', file);
+
+        const res = await fetch('/upload', { method: 'POST', body: fd });
+        const data = await res.json();
+
+        document.getElementById('resultsView').style.display = 'grid';
+        document.getElementById('scoreText').innerText = `Final Score: ${data.score} / 25 (${data.percentage}%)`;
+        document.getElementById('processedImg').src = "data:image/jpeg;base64," + data.image;
+
+        document.getElementById('resultBody').innerHTML = data.details.map(d => `
+            <tr>
+                <td>${d.q}</td>
+                <td>${d.user.toUpperCase()}</td>
+                <td>${d.correct.toUpperCase()}</td>
+                <td class="status-${d.status}">${d.status}</td>
+            </tr>
+        `).join('');
+    }
+</script>
+</body>
+</html>
