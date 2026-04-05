@@ -2,126 +2,76 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Moon Star Super 20 | OMR System</title>
+    <title>Moon Star Super 20 - OMR Portal</title>
     <style>
-        :root { --primary: #1a237e; --success: #27ae60; --error: #e74c3c; }
-        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; margin: 0; padding: 20px; }
-        .container { max-width: 1100px; margin: auto; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
-        .header { text-align: center; border-bottom: 3px solid var(--primary); margin-bottom: 25px; padding-bottom: 10px; }
-        
-        /* Admin Section */
-        #adminPanel { display: none; background: #f9f9f9; padding: 20px; border-radius: 10px; margin-bottom: 20px; border: 1px solid #ddd; }
-        .answer-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
-        
-        /* Results Section */
-        .results-layout { display: grid; grid-template-columns: 1.2fr 1fr; gap: 30px; margin-top: 30px; display: none; }
-        .score-badge { font-size: 24px; font-weight: bold; color: var(--primary); margin-bottom: 15px; }
+        body { font-family: sans-serif; background: #f0f2f5; padding: 20px; }
+        .card { max-width: 1000px; margin: auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        header { text-align: center; border-bottom: 2px solid #1a237e; margin-bottom: 20px; padding-bottom: 10px; }
+        .upload-area { border: 2px dashed #1a237e; padding: 30px; text-align: center; margin-bottom: 20px; border-radius: 8px; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
         table { width: 100%; border-collapse: collapse; }
-        th, td { padding: 10px; border: 1px solid #eee; text-align: center; }
-        th { background: var(--primary); color: white; }
-        .status-Correct { color: var(--success); font-weight: bold; }
-        .status-Wrong { color: var(--error); font-weight: bold; }
-        
-        button { padding: 10px 20px; cursor: pointer; border-radius: 5px; border: none; transition: 0.3s; }
-        .btn-primary { background: var(--primary); color: white; }
-        .btn-admin { background: #555; color: white; float: right; }
+        th, td { padding: 8px; border: 1px solid #ddd; text-align: center; }
+        th { background: #1a237e; color: white; }
+        .Correct { color: green; font-weight: bold; }
+        .Wrong { color: red; font-weight: bold; }
+        #outputImage { width: 100%; border: 1px solid #ccc; }
     </style>
 </head>
 <body>
 
-<div class="container">
-    <button class="btn-admin" onclick="toggleAdmin()">⚙️ Set Answer Key</button>
-    <div class="header">
+<div class="card">
+    <header>
         <h1>MOON STAR SUPER – 20</h1>
-        <p>Entrance Test 2026 | Total Marks: 25</p>
+        <p>Entrance Cum Admission Test - 2026 | Class XI (Arts)</p>
+    </header>
+
+    <div class="upload-area">
+        <input type="file" id="fileSelector">
+        <button onclick="uploadOMR()">Check Result</button>
     </div>
 
-    <div id="adminPanel">
-        <h3>Master Answer Key (Q1 - Q25)</h3>
-        <div class="answer-grid" id="adminGrid"></div>
-        <div style="margin-top:20px; text-align:center;">
-            <button class="btn-primary" style="background:var(--success)" onclick="saveKeys()">Save Changes</button>
-            <button onclick="toggleAdmin()">Cancel</button>
-        </div>
-    </div>
-
-    <div style="text-align:center; padding: 40px; border: 2px dashed var(--primary); border-radius: 10px;">
-        <input type="file" id="omrUpload" accept="image/*">
-        <button class="btn-primary" onclick="uploadAndProcess()">Process OMR Sheet</button>
-    </div>
-
-    <div id="resultsView" class="results-layout">
+    <div id="results" class="grid" style="display:none;">
         <div>
             <h3>Visual Cross-Check</h3>
-            <img id="processedImg" style="width:100%; border: 1px solid #ccc;">
+            <img id="outputImage">
         </div>
         <div>
-            <div id="scoreText" class="score-badge"></div>
-            <div style="max-height: 500px; overflow-y: auto;">
-                <table>
-                    <thead><tr><th>Q#</th><th>Your</th><th>Correct</th><th>Result</th></tr></thead>
-                    <tbody id="resultBody"></tbody>
-                </table>
-            </div>
+            <h3>Score: <span id="scoreDisplay"></span></h3>
+            <table>
+                <thead>
+                    <tr><th>Q#</th><th>Your Ans</th><th>Correct</th><th>Status</th></tr>
+                </thead>
+                <tbody id="resultTable"></tbody>
+            </table>
         </div>
     </div>
 </div>
 
 <script>
-    function toggleAdmin() {
-        const panel = document.getElementById('adminPanel');
-        panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
-        if(panel.style.display === 'block') fetchKeys();
-    }
+async function uploadOMR() {
+    const fileInput = document.getElementById('fileSelector');
+    if (!fileInput.files[0]) return alert("Select a file!");
 
-    async function fetchKeys() {
-        const res = await fetch('/get_answers');
-        const data = await res.json();
-        const grid = document.getElementById('adminGrid');
-        grid.innerHTML = data.answers.map((ans, i) => `
-            <div>Q${i+1}: <select class="key-sel" data-idx="${i}">
-                <option value="0" ${ans==0?'selected':''}>A</option>
-                <option value="1" ${ans==1?'selected':''}>B</option>
-                <option value="2" ${ans==2?'selected':''}>C</option>
-                <option value="3" ${ans==3?'selected':''}>D</option>
-            </select></div>
-        `).join('');
-    }
+    const formData = new FormData();
+    formData.append('file', fileInput.files[0]);
 
-    async function saveKeys() {
-        const keys = Array.from(document.querySelectorAll('.key-sel')).map(s => parseInt(s.value));
-        await fetch('/save_answers', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({answers: keys})
-        });
-        alert("Answer Key Updated!");
-        toggleAdmin();
-    }
+    const response = await fetch('/upload', { method: 'POST', body: formData });
+    const data = await response.json();
 
-    async function uploadAndProcess() {
-        const file = document.getElementById('omrUpload').files[0];
-        if(!file) return alert("Please select a file.");
+    document.getElementById('results').style.display = 'grid';
+    document.getElementById('scoreDisplay').innerText = `${data.score} / ${data.total} (${data.percentage}%)`;
+    document.getElementById('outputImage').src = "data:image/jpeg;base64," + data.processed_image;
 
-        const fd = new FormData();
-        fd.append('file', file);
-
-        const res = await fetch('/upload', { method: 'POST', body: fd });
-        const data = await res.json();
-
-        document.getElementById('resultsView').style.display = 'grid';
-        document.getElementById('scoreText').innerText = `Final Score: ${data.score} / 25 (${data.percentage}%)`;
-        document.getElementById('processedImg').src = "data:image/jpeg;base64," + data.image;
-
-        document.getElementById('resultBody').innerHTML = data.details.map(d => `
-            <tr>
-                <td>${d.q}</td>
-                <td>${d.user.toUpperCase()}</td>
-                <td>${d.correct.toUpperCase()}</td>
-                <td class="status-${d.status}">${d.status}</td>
-            </tr>
-        `).join('');
-    }
+    const tbody = document.getElementById('resultTable');
+    tbody.innerHTML = data.details.map(d => `
+        <tr>
+            <td>${d.question}</td>
+            <td>${d.user_answer.toUpperCase()}</td>
+            <td>${d.correct_answer.toUpperCase()}</td>
+            <td class="${d.status}">${d.is_correct ? 'Correct' : 'Wrong'}</td>
+        </tr>
+    `).join('');
+}
 </script>
 </body>
 </html>
